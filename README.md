@@ -1,8 +1,8 @@
 # ISD - Text Processing
 
-A C++ console application that counts word frequencies in a text file using multiple worker threads. It reports the total number of words, the number of unique words, the processing time, and the frequency of each word.
+Three word-counting implementations: a multithreaded C++ application, a C++ MapReduce application, and a Java application using Hadoop MapReduce. Each reports total words, unique words, execution time, and word frequencies.
 
-## How it works
+## How the original C++ project works
 
 1. The main thread reads the input file, converts letters to lowercase, and treats non-alphanumeric characters as word separators.
 2. Complete words are distributed across worker buffers.
@@ -13,7 +13,7 @@ Counting is case-insensitive, and numbers are included as words. For example, `H
 
 File reading and text preparation happen before the worker threads start. The reported execution time includes reading, preparation, counting, and merging; it excludes printing the results.
 
-## Requirements
+## C++ requirements
 
 - Windows.
 - Visual Studio with support for `.slnx` solution files and the **Desktop development with C++** workload.
@@ -59,21 +59,21 @@ The default input is `input_400MB.txt`. Text is processed byte by byte using C c
 
 ## Execution times
 
-The following execution times were reported from runs in Visual Studio:
+The following execution times were supplied from runs of the three projects. The C++ results were recorded in Visual Studio; the Java results use Hadoop MapReduce.
 
-| Input file | TextProcessing (ms) | TextProcessingMapReduce (ms) |
-| --- | ---: | ---: |
-| `input_10MB.txt` | 2,022.57 | 2,086.39 |
-| `input_50MB.txt` | 9,261.16 | 9,316.5 |
-| `input_100MB.txt` | 17,144.2 | 18,532.7 |
-| `input_200MB.txt` | 35,563.4 | 36,521.7 |
-| `input_400MB.txt` | 70,137.8 | 65,854.9 |
+| Input file | TextProcessing (ms) | TextProcessingMapReduce (ms) | TextProcessingHadoop (ms) |
+| --- | ---: | ---: | ---: |
+| `input_10MB.txt` | 2,022.57 | 2,086.39 | 6,087.71 |
+| `input_50MB.txt` | 9,261.16 | 9,316.5 | 6,106.62 |
+| `input_100MB.txt` | 17,144.2 | 18,532.7 | 6,120.19 |
+| `input_200MB.txt` | 35,563.4 | 36,521.7 | 11,201.84 |
+| `input_400MB.txt` | 70,137.8 | 65,854.9 | 21,089.71 |
 
 The application's internal timer includes file reading, text preparation, word counting, and merging, and excludes printing the results.
 
 Use the same build configuration and debugger settings when comparing results. Debug and Release builds can have different execution times, and hardware, system load, and file caching also affect measurements.
 
-## Configuration
+## C++ configuration
 
 Change these definitions near the top of `TextProcessing/TextProcessing/TextProcessing.cpp`, then rebuild:
 
@@ -89,6 +89,32 @@ These settings are selected at compile time; the application does not accept com
 
 For timing comparisons, use the same dataset and build configuration, change the thread count, and repeat each measurement. The reported time covers the whole processing pipeline, including the sequential reading and preparation steps.
 
+## Java / Hadoop project
+
+`TextProcessingHadoop/` is a Maven project targeting Java 17 and depending on Hadoop Client 3.5.0, as declared in `pom.xml`.
+
+1. Install a JDK supporting Java 17 and Maven, or use an IDE with Maven support.
+2. Open `TextProcessingHadoop/pom.xml` as a Maven project and load its dependencies.
+3. Set the run configuration's working directory to `TextProcessingHadoop/`.
+4. Run the `WordCount` main class with the Maven dependencies on the classpath.
+
+To compile with Maven from the repository root:
+
+```powershell
+cd TextProcessingHadoop
+mvn compile
+```
+
+The input is resolved from `../input` relative to the working directory. Change these constants in `src/main/java/WordCount.java` to select the dataset and maximum number of concurrent local map tasks:
+
+```java
+static final int THREAD_COUNT = 4;
+static final String INPUT_FILE = "input_400MB.txt";
+static final String INPUT_FOLDER = "../input";
+```
+
+The mapper normalizes text and accumulates word counts locally before emitting them. The reducer sums each word's counts. The application collects the results in a shared in-process map and uses `NullOutputFormat`, so it is intended for local execution. Its timer includes Hadoop job setup and completion as well as result aggregation, and stops before console output.
+
 ## Output
 
 Each run prints:
@@ -103,4 +129,5 @@ Each run prints:
 
 - `TextProcessing/`: original word counter and Visual Studio solution.
 - `TextProcessingMapReduce/`: MapReduce word counter and Visual Studio solution.
+- `TextProcessingHadoop/`: Java/Hadoop word counter, Maven configuration, and logging configuration.
 - `input/`: shared datasets copied beside each executable during its build.
